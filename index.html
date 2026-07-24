@@ -66,7 +66,11 @@
     #mobile-ui { display: block; }
     #gol-close { display: flex !important; }
     #gol-scrim { display: block; }
-    #gol-hud { top: 74px !important; }
+    #gol-hud { top: 74px !important; min-width: 0 !important; border-radius: 11px !important; }
+    #gol-hud > div { padding: 7px 11px !important; }
+    #gol-hud span { font-size: 11px !important; }
+    #gol-hud #gol-coord { font-size: 10px !important; }
+    #gol-hud #gol-dot { width: 6px !important; height: 6px !important; }
     #gol-sidebar {
       position: absolute; z-index: 40; top: 0; bottom: 0; left: 0;
       transform: translateX(-100%);
