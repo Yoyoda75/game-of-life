@@ -1,0 +1,5 @@
+# Wayfinder map + tickets live as GitHub issues, not in the repo
+.scratch/
+
+# macOS
+.DS_Store

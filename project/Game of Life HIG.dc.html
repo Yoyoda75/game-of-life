@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<style>
+  :root {
+    --sys-bg: #f2f2f7;
+    --sys-surface: #ffffff;
+    --sys-sidebar: rgba(246,246,248,0.72);
+    --sys-toolbar: rgba(255,255,255,0.72);
+    --label: #1c1c1e;
+    --label-2: rgba(60,60,67,0.6);
+    --label-3: rgba(60,60,67,0.3);
+    --separator: rgba(60,60,67,0.18);
+    --separator-opaque: #d1d1d6;
+    --blue: #3a3a3c;
+    --blue-hover: #48484a;
+    --blue-press: #1c1c1e;
+    --fill-2: rgba(118,118,128,0.12);
+    --fill-3: rgba(118,118,128,0.20);
+    --font: -apple-system, "SF Pro Text", "SF Pro Display", BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Monaco, monospace;
+  }
+  html, body { height: 100%; margin: 0; }
+  * { -webkit-tap-highlight-color: transparent; }
+  #gol-root { height: 100vh; height: 100dvh; }
+  #gol-menu { display: none; }
+  .toolbar-desktop { display: none !important; }
+  #mobile-ui { display: block; }
+  #gol-close { display: flex !important; }
+  button { font-family: var(--font); }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .seg-opt[data-active="true"] { background: #fff !important; color: var(--label) !important; box-shadow: 0 3px 8px rgba(0,0,0,.12), 0 1px 1px rgba(0,0,0,.04); }
+  .icon-toggle[data-active="true"] { background: rgba(60,60,67,0.16) !important; color: var(--blue) !important; }
+  .swatch { position: relative; width: 28px; height: 28px; border-radius: 50%; border: none; cursor: pointer; padding: 0; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,.12); }
+  .swatch[data-active="true"] { box-shadow: 0 0 0 2px var(--sys-sidebar), 0 0 0 4px currentColor; }
+  #gol-sidebar::-webkit-scrollbar { width: 8px; }
+  #gol-sidebar::-webkit-scrollbar-thumb { background: var(--label-3); border-radius: 4px; }
+  #mobile-scrim { display: none; }
+  #mobile-scrim[data-show="true"] { display: block; }
+  .m-panel { opacity: 0; transform: translate(-50%, 14px) scale(.97); pointer-events: none; transform-origin: bottom center; transition: opacity .2s ease, transform .24s cubic-bezier(.32,.72,0,1); position: absolute; left: 50%; bottom: calc(100% + 12px); }
+  .m-panel[data-open="true"] { opacity: 1; transform: translate(-50%, 0) scale(1); pointer-events: auto; }
+  .m-trigger-chev { transition: transform .24s cubic-bezier(.32,.72,0,1); }
+  .m-menu-wrap[data-open="true"] .m-trigger-chev { transform: rotate(180deg); }
+  #gol-sidebar { position: absolute; z-index: 40; top: 0; bottom: 0; left: 0; transform: translateX(-100%); transition: transform .28s cubic-bezier(.32,.72,0,1); }
+  #gol-sidebar[data-open="true"] { box-shadow: 0 12px 48px rgba(0,0,0,.24); }
+  #gol-sidebar[data-open="true"] { transform: none; }
+  #gol-scrim { display: block; }
+  #gol-hud { top: 74px !important; }
+</style>
+</helmet>
+<div id="gol-root" style="display:flex;overflow:hidden;background:var(--sys-bg);color:var(--label);font-family:var(--font);-webkit-font-smoothing:antialiased">
+
+  <aside id="gol-sidebar" data-open="{{ sidebarOpen }}" style="width:300px;flex:none;background:var(--sys-sidebar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-right:0.5px solid var(--separator-opaque);display:flex;flex-direction:column;overflow-y:auto">
+    <div style="padding:16px 20px 12px;display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
+      <div>
+        <div style="font-weight:700;font-size:22px;line-height:1.1;letter-spacing:-.02em">Game of Life</div>
+        <div style="margin-top:3px;font-size:13px;color:var(--label-2)">Conway · infinite grid</div>
+      </div>
+      <button id="gol-close" onClick="{{ closeSidebar }}" aria-label="Close panel" style="display:none;width:30px;height:30px;border:none;border-radius:50%;background:var(--fill-2);color:var(--label-2);align-items:center;justify-content:center;cursor:pointer;flex:none" style-hover="background:var(--fill-3)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+      </button>
+    </div>
+
+    <div style="padding:0 20px 4px">
+      <div style="display:flex;background:var(--fill-2);border-radius:9px;padding:2px;gap:2px">
+        <button onClick="{{ setSidebarTab }}" data-val="game" class="seg-opt" data-active="{{ tabIsGame }}" style="flex:1;border:none;background:transparent;border-radius:7px;padding:8px 4px;font-weight:600;font-size:13px;color:var(--label);cursor:pointer">Game</button>
+        <button onClick="{{ setSidebarTab }}" data-val="appearance" class="seg-opt" data-active="{{ tabIsAppearance }}" style="flex:1;border:none;background:transparent;border-radius:7px;padding:8px 4px;font-weight:600;font-size:13px;color:var(--label);cursor:pointer">Appearance</button>
+      </div>
+    </div>
+
+    <sc-if value="{{ tabIsGame }}" hint-placeholder-val="{{ true }}">
+    <div style="padding:12px 20px 14px;display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:12px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;color:var(--label-2);padding-left:2px">Tool</div>
+      <div style="display:flex;background:var(--fill-2);border-radius:9px;padding:2px;gap:2px">
+        <button onClick="{{ setAdd }}" class="seg-opt" data-active="{{ isAdd }}" style="flex:1;border:none;background:transparent;border-radius:7px;padding:7px 4px;font-weight:600;font-size:13px;color:var(--label);display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>Add
+        </button>
+        <button onClick="{{ setErase }}" class="seg-opt" data-active="{{ isErase }}" style="flex:1;border:none;background:transparent;border-radius:7px;padding:7px 4px;font-weight:600;font-size:13px;color:var(--label);display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.3-9.3c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"></path><path d="M22 21H7"></path></svg>Erase
+        </button>
+        <button onClick="{{ setPan }}" class="seg-opt" data-active="{{ isPan }}" style="flex:1;border:none;background:transparent;border-radius:7px;padding:7px 4px;font-weight:600;font-size:13px;color:var(--label);display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 9 2 12 5 15"></polyline><polyline points="9 5 12 2 15 5"></polyline><polyline points="15 19 12 22 9 19"></polyline><polyline points="19 9 22 12 19 15"></polyline><line x1="2" x2="22" y1="12" y2="12"></line><line x1="12" x2="12" y1="2" y2="22"></line></svg>Pan
+        </button>
+      </div>
+      <p style="margin:0;font-size:12px;line-height:1.35;color:var(--label-2)">Add paints, Erase removes — drag to draw. Pan drags the canvas; pinch/scroll to zoom.</p>
+    </div>
+    </sc-if>
+
+    <sc-if value="{{ tabIsAppearance }}" hint-placeholder-val="{{ false }}">
+    <div style="padding:12px 20px 12px;display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:12px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;color:var(--label-2);padding-left:2px">Cell color</div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <button onClick="{{ resetColorAuto }}" data-active="{{ isAutoColor }}" class="swatch" aria-label="Auto (inverse of grid)" title="Auto: inverse of grid" style="color:var(--label);background:conic-gradient(#fff 0 50%, #1c1c1e 50% 100%);display:flex;align-items:center;justify-content:center">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 1px rgba(0,0,0,.6)) drop-shadow(0 0 1px rgba(255,255,255,.6))"><path d="M21 12a9 9 0 1 1-9-9"></path></svg>
+        </button>
+        <sc-for list="{{ swatches }}" as="sw" hint-placeholder-count="9">
+          <button class="swatch" data-color="{{ sw.hex }}" data-active="{{ sw.active }}" onClick="{{ setColor }}" aria-label="Cell color" style="background:{{ sw.hex }};color:{{ sw.hex }}"></button>
+        </sc-for>
+        <label style="position:relative;width:28px;height:28px;border-radius:50%;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 0.5px rgba(0,0,0,.12);background:conic-gradient(#ff3b30,#ff9500,#ffcc00,#34c759,#007aff,#af52de,#ff2d55,#ff3b30)" title="Custom color">
+          <input type="color" value="{{ cellColor }}" onInput="{{ onCustomColor }}" style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;border:none;padding:0" aria-label="Custom cell color">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 1px rgba(0,0,0,.5))"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>
+        </label>
+      </div>
+    </div>
+
+    <div style="padding:0 20px 14px;display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:12px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;color:var(--label-2);padding-left:2px">Feel</div>
+      <div style="display:flex;background:var(--fill-2);border-radius:9px;padding:2px;gap:2px">
+        <button onClick="{{ setFeelTheme }}" data-val="light" class="seg-opt" data-active="{{ themeIsLight }}" style="flex:1;border:none;background:transparent;border-radius:7px;padding:7px 4px;font-weight:600;font-size:12.5px;color:var(--label);cursor:pointer">Light</button>
+        <button onClick="{{ setFeelTheme }}" data-val="graphite" class="seg-opt" data-active="{{ themeIsGraphite }}" style="flex:1;border:none;background:transparent;border-radius:7px;padding:7px 4px;font-weight:600;font-size:12.5px;color:var(--label);cursor:pointer">Graphite</button>
+        <button onClick="{{ setFeelTheme }}" data-val="midnight" class="seg-opt" data-active="{{ themeIsMidnight }}" style="flex:1;border:none;background:transparent;border-radius:7px;padding:7px 4px;font-weight:600;font-size:12.5px;color:var(--label);cursor:pointer">Midnight</button>
+      </div>
+      <div style="display:flex;background:var(--fill-2);border-radius:9px;padding:2px;gap:2px">
+        <button onClick="{{ setFeelStyle }}" data-val="square" class="seg-opt" data-active="{{ styleIsSquare }}" style="flex:1;border:none;background:transparent;border-radius:7px;padding:7px 4px;font-weight:600;font-size:12.5px;color:var(--label);cursor:pointer">Square</button>
+        <button onClick="{{ setFeelStyle }}" data-val="inset" class="seg-opt" data-active="{{ styleIsInset }}" style="flex:1;border:none;background:transparent;border-radius:7px;padding:7px 4px;font-weight:600;font-size:12.5px;color:var(--label);cursor:pointer">Inset</button>
+        <button onClick="{{ setFeelStyle }}" data-val="dot" class="seg-opt" data-active="{{ styleIsDot }}" style="flex:1;border:none;background:transparent;border-radius:7px;padding:7px 4px;font-weight:600;font-size:12.5px;color:var(--label);cursor:pointer">Dot</button>
+      </div>
+      <button onClick="{{ toggleFeelTrails }}" style="display:flex;align-items:center;justify-content:space-between;gap:10px;border:none;background:var(--sys-surface);box-shadow:0 0 0 0.5px var(--separator);border-radius:10px;padding:8px 14px;font-family:var(--font);font-size:14px;color:var(--label);cursor:pointer">
+        <span>Trails</span>
+        <span data-active="{{ feelTrails }}" style="position:relative;width:46px;height:28px;flex:none;border-radius:14px;background:{{ trailsTrackBg }};transition:background .2s">
+          <span style="position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s;transform:{{ trailsKnobX }}"></span>
+        </span>
+      </button>
+    </div>
+    </sc-if>
+
+    <sc-if value="{{ tabIsGame }}" hint-placeholder-val="{{ true }}">
+    <div style="padding:0 20px 12px;display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:12px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;color:var(--label-2);padding-left:2px">Patterns</div>
+      <div style="position:relative">
+        <select value="{{ selectedShapeKey }}" onChange="{{ onSelectShape }}" style="width:100%;-webkit-appearance:none;appearance:none;border:none;background:var(--sys-surface);border-radius:10px;padding:11px 38px 11px 14px;font-family:var(--font);font-size:15px;color:var(--label);cursor:pointer;box-shadow:0 0 0 0.5px var(--separator)">
+          <option value="none">Choose a pattern…</option>
+          <optgroup label="Still lifes"><option value="block">Block</option><option value="beehive">Beehive</option><option value="loaf">Loaf</option></optgroup>
+          <optgroup label="Oscillators"><option value="blinker">Blinker</option><option value="toad">Toad</option><option value="beacon">Beacon</option><option value="pulsar">Pulsar</option></optgroup>
+          <optgroup label="Spaceships"><option value="glider">Glider</option><option value="lwss">Lightweight spaceship</option></optgroup>
+          <optgroup label="Guns"><option value="gun">Gosper glider gun</option></optgroup>
+          <optgroup label="Custom"><option value="custom">Loaded RLE pattern</option></optgroup>
+        </select>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="position:absolute;right:13px;top:50%;transform:translateY(-50%);pointer-events:none"><polyline points="18 9 12 15 6 9"></polyline></svg>
+      </div>
+      <div style="display:flex;align-items:center;gap:9px;font-size:12px;padding:8px 10px;border-radius:10px;background:var(--sys-surface);box-shadow:0 0 0 0.5px var(--separator)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;color:{{ stampHintColor }}"><path d="M5 22h14"></path><path d="M19.27 13.73A2.5 2.5 0 0 0 17.5 13h-11A2.5 2.5 0 0 0 4 15.5V17a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-1.5c0-.66-.26-1.3-.73-1.77Z"></path><path d="M14 13V8.5C14 7 15 7 15 5a3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 2 1 2 1 3.5V13"></path></svg>
+        <span style="color:var(--label-2)">{{ stampHint }}</span>
+      </div>
+    </div>
+
+    <div style="padding:0 20px 12px;display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:12px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;color:var(--label-2);padding-left:2px">Custom · RLE</div>
+      <textarea value="{{ rleText }}" onChange="{{ onRle }}" onInput="{{ onRle }}" placeholder="x = 3, y = 3&#10;bob$2bo$3o!" spellcheck="false" style="border:none;background:var(--sys-surface);border-radius:10px;box-shadow:0 0 0 0.5px var(--separator);padding:9px 12px;min-height:52px;font-family:var(--mono);font-size:12px;line-height:1.4;resize:vertical;white-space:pre;color:var(--label)"></textarea>
+      <button onClick="{{ doLoadRle }}" style="border:none;background:var(--fill-2);color:var(--blue);border-radius:10px;padding:8px 14px;font-weight:600;font-size:14px;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer" style-hover="background:var(--fill-3)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"></path><path d="m8 11 4 4 4-4"></path><path d="M8 21h8"></path></svg>Load pattern
+      </button>
+      <sc-if value="{{ rleError }}" hint-placeholder-val="">
+        <p style="margin:0;font-size:12px;line-height:1.35;color:#ff3b30">{{ rleError }}</p>
+      </sc-if>
+    </div>
+
+    <div style="padding:0 20px 14px;font-size:11px;line-height:1.6;color:var(--label-3)">
+      <div><b style="font-weight:600;color:var(--label-2)">Space</b> play/pause · <b style="font-weight:600;color:var(--label-2)">S</b> step · <b style="font-weight:600;color:var(--label-2)">G</b> grid</div>
+      <div><b style="font-weight:600;color:var(--label-2)">R</b> random · <b style="font-weight:600;color:var(--label-2)">C</b> clear · <b style="font-weight:600;color:var(--label-2)">Esc</b> cancel</div>
+    </div>
+    </sc-if>
+  </aside>
+
+  <div style="flex:1;display:flex;flex-direction:column;min-width:0">
+    <div class="toolbar-desktop" style="display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:0.5px solid var(--separator-opaque);flex-wrap:wrap;background:var(--sys-toolbar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px)">
+      <button id="gol-menu" onClick="{{ toggleSidebar }}" aria-label="Panel" style="width:36px;height:36px;border:none;border-radius:9px;background:var(--fill-2);color:var(--blue);align-items:center;justify-content:center;cursor:pointer" style-hover="background:var(--fill-3)">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="6" y2="6"></line><line x1="4" x2="20" y1="12" y2="12"></line><line x1="4" x2="20" y1="18" y2="18"></line></svg>
+      </button>
+
+      <button onClick="{{ togglePlay }}" style="min-width:104px;border:none;border-radius:9px;background:var(--blue);color:#fff;padding:9px 18px;font-weight:600;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer" style-hover="background:var(--blue-hover)" style-active="background:var(--blue-press)">
+        <sc-if value="{{ running }}" hint-placeholder-val="{{ false }}">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2"></rect><rect x="14" y="5" width="4" height="14" rx="1.2"></rect></svg>Pause
+        </sc-if>
+        <sc-if value="{{ paused }}" hint-placeholder-val="{{ true }}">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>Play
+        </sc-if>
+      </button>
+      <button onClick="{{ doStep }}" aria-label="Step one generation" title="Step" style="width:36px;height:36px;border:none;border-radius:9px;background:var(--fill-2);color:var(--label);align-items:center;justify-content:center;cursor:pointer" style-hover="background:var(--fill-3)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 15 12 6 20 6 4" fill="currentColor" stroke="none"></polygon><line x1="19" x2="19" y1="5" y2="19"></line></svg>
+      </button>
+
+      <div style="width:0.5px;align-self:stretch;background:var(--separator-opaque);margin:2px 3px"></div>
+
+      <div style="display:flex;align-items:center;gap:9px">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--label-2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m13 2-2 2.5h3L12 7"></path><circle cx="12" cy="14" r="8"></circle><path d="M12 10v4l2 2"></path></svg>
+        <input type="range" min="1" max="40" step="1" value="{{ speed }}" onInput="{{ onSpeed }}" onChange="{{ onSpeed }}" style="width:118px;accent-color:var(--blue)" aria-label="Speed">
+        <span style="font-weight:600;font-size:13px;min-width:62px;font-variant-numeric:tabular-nums;color:var(--label-2)">{{ speed }} gen/s</span>
+      </div>
+
+      <div style="width:0.5px;align-self:stretch;background:var(--separator-opaque);margin:2px 3px"></div>
+
+      <button onClick="{{ doRandom }}" style="border:none;border-radius:9px;background:var(--fill-2);color:var(--label);padding:9px 14px;font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:7px;cursor:pointer" style-hover="background:var(--fill-3)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22"></path><path d="m18 2 4 4-4 4"></path><path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2"></path><path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8"></path><path d="m18 14 4 4-4 4"></path></svg>Random
+      </button>
+      <button onClick="{{ doClear }}" style="border:none;border-radius:9px;background:var(--fill-2);color:var(--label);padding:9px 14px;font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:7px;cursor:pointer" style-hover="background:var(--fill-3)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>Clear
+      </button>
+      <button onClick="{{ toggleGrid }}" class="icon-toggle" data-active="{{ showGrid }}" aria-label="Toggle grid" title="Grid" style="width:36px;height:36px;border:none;border-radius:9px;background:var(--fill-2);color:var(--label);align-items:center;justify-content:center;cursor:pointer" style-hover="background:var(--fill-3)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 9h18"></path><path d="M3 15h18"></path><path d="M9 3v18"></path><path d="M15 3v18"></path></svg>
+      </button>
+      <button onClick="{{ toggleHud }}" class="icon-toggle" data-active="{{ showHud }}" aria-label="Toggle state display" title="State display" style="width:36px;height:36px;border:none;border-radius:9px;background:var(--fill-2);color:var(--label);align-items:center;justify-content:center;cursor:pointer" style-hover="background:var(--fill-3)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+      </button>
+
+      <div style="flex:1;min-width:8px"></div>
+
+      <div style="display:flex;align-items:center;background:var(--fill-2);border-radius:9px;padding:2px;gap:2px">
+        <button onClick="{{ zoomOut }}" aria-label="Zoom out" style="width:32px;height:32px;border:none;border-radius:7px;background:transparent;color:var(--label);align-items:center;justify-content:center;cursor:pointer" style-hover="background:var(--fill-3)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path></svg>
+        </button>
+        <button onClick="{{ doFit }}" aria-label="Fit to content" title="Fit" style="width:32px;height:32px;border:none;border-radius:7px;background:transparent;color:var(--label);align-items:center;justify-content:center;cursor:pointer" style-hover="background:var(--fill-3)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"></path><path d="M21 8V5a2 2 0 0 0-2-2h-3"></path><path d="M3 16v3a2 2 0 0 0 2 2h3"></path><path d="M16 21h3a2 2 0 0 0 2-2v-3"></path></svg>
+        </button>
+        <button onClick="{{ zoomIn }}" aria-label="Zoom in" style="width:32px;height:32px;border:none;border-radius:7px;background:transparent;color:var(--label);align-items:center;justify-content:center;cursor:pointer" style-hover="background:var(--fill-3)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>
+        </button>
+      </div>
+    </div>
+
+    <div style="position:relative;flex:1;min-height:0">
+      <canvas ref="{{ canvasRef }}" style="display:block;width:100%;height:100%;touch-action:none;cursor:crosshair"></canvas>
+      <div id="gol-scrim" onClick="{{ closeSidebar }}" style="display:none;position:absolute;inset:0;z-index:30;background:transparent"></div>
+
+      <div id="mobile-ui">
+        <button onClick="{{ toggleSidebar }}" aria-label="Patterns" style="position:absolute;z-index:35;top:16px;left:16px;width:46px;height:46px;border:none;border-radius:50%;background:var(--sys-toolbar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:0 4px 16px rgba(0,0,0,.16),0 0 0 0.5px var(--separator);color:var(--label);display:flex;align-items:center;justify-content:center;cursor:pointer">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="6" y2="6"></line><line x1="4" x2="20" y1="12" y2="12"></line><line x1="4" x2="20" y1="18" y2="18"></line></svg>
+        </button>
+
+        <div id="mobile-scrim" data-show="{{ menuLocked }}" onClick="{{ closeMenu }}" style="position:absolute;inset:0;z-index:36;background:transparent"></div>
+
+        <div class="m-menu-wrap" data-open="{{ menuOpen }}" onPointerEnter="{{ onMenuEnter }}" onPointerLeave="{{ onMenuLeave }}" style="position:absolute;z-index:38;left:50%;bottom:22px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:12px;width:max-content">
+
+          <div class="m-panel" data-open="{{ menuOpen }}" style="width:min(340px,86vw);background:var(--sys-toolbar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-radius:20px;box-shadow:0 16px 48px rgba(0,0,0,.22),0 0 0 0.5px var(--separator);padding:14px;display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;gap:10px">
+              <button onClick="{{ togglePlay }}" style="flex:1;border:none;border-radius:12px;background:var(--blue);color:#fff;padding:13px;font-weight:600;font-size:16px;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer">
+                <sc-if value="{{ running }}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2"></rect><rect x="14" y="5" width="4" height="14" rx="1.2"></rect></svg>Pause</sc-if>
+                <sc-if value="{{ paused }}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>Play</sc-if>
+              </button>
+              <button onClick="{{ doStep }}" aria-label="Step" style="width:52px;border:none;border-radius:12px;background:var(--fill-2);color:var(--label);display:inline-flex;align-items:center;justify-content:center;cursor:pointer">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 15 12 6 20 6 4" fill="currentColor" stroke="none"></polygon><line x1="19" x2="19" y1="5" y2="19"></line></svg>
+              </button>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:10px;background:var(--fill-2);border-radius:12px;padding:11px 13px">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--label-2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m13 2-2 2.5h3L12 7"></path><circle cx="12" cy="14" r="8"></circle><path d="M12 10v4l2 2"></path></svg>
+              <input type="range" min="1" max="40" step="1" value="{{ speed }}" onInput="{{ onSpeed }}" onChange="{{ onSpeed }}" style="flex:1;accent-color:var(--blue)" aria-label="Speed">
+              <span style="font-weight:600;font-size:13px;min-width:58px;text-align:right;font-variant-numeric:tabular-nums;color:var(--label-2)">{{ speed }} gen/s</span>
+            </div>
+
+            <div style="display:flex;gap:10px">
+              <button onClick="{{ doRandom }}" style="flex:1;border:none;border-radius:12px;background:var(--fill-2);color:var(--label);padding:11px;font-weight:600;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22"></path><path d="m18 2 4 4-4 4"></path><path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2"></path><path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8"></path><path d="m18 14 4 4-4 4"></path></svg>Random
+              </button>
+              <button onClick="{{ doClear }}" style="flex:1;border:none;border-radius:12px;background:var(--fill-2);color:var(--label);padding:11px;font-weight:600;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>Clear
+              </button>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:10px">
+              <button onClick="{{ toggleGrid }}" class="icon-toggle" data-active="{{ showGrid }}" aria-label="Grid" style="flex:1;height:44px;border:none;border-radius:12px;background:var(--fill-2);color:var(--label);display:inline-flex;align-items:center;justify-content:center;cursor:pointer">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 9h18"></path><path d="M3 15h18"></path><path d="M9 3v18"></path><path d="M15 3v18"></path></svg>
+              </button>
+              <button onClick="{{ toggleHud }}" class="icon-toggle" data-active="{{ showHud }}" aria-label="State display" style="flex:1;height:44px;border:none;border-radius:12px;background:var(--fill-2);color:var(--label);display:inline-flex;align-items:center;justify-content:center;cursor:pointer">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+              </button>
+              <div style="flex:1.6;display:flex;align-items:center;background:var(--fill-2);border-radius:12px;padding:3px;height:44px">
+                <button onClick="{{ zoomOut }}" aria-label="Zoom out" style="flex:1;height:100%;border:none;border-radius:9px;background:transparent;color:var(--label);display:inline-flex;align-items:center;justify-content:center;cursor:pointer"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path></svg></button>
+                <button onClick="{{ doFit }}" aria-label="Fit" style="flex:1;height:100%;border:none;border-radius:9px;background:transparent;color:var(--label);display:inline-flex;align-items:center;justify-content:center;cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"></path><path d="M21 8V5a2 2 0 0 0-2-2h-3"></path><path d="M3 16v3a2 2 0 0 0 2 2h3"></path><path d="M16 21h3a2 2 0 0 0 2-2v-3"></path></svg></button>
+                <button onClick="{{ zoomIn }}" aria-label="Zoom in" style="flex:1;height:100%;border:none;border-radius:9px;background:transparent;color:var(--label);display:inline-flex;align-items:center;justify-content:center;cursor:pointer"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+              </div>
+            </div>
+          </div>
+
+          <button onClick="{{ toggleMenuLock }}" aria-label="Controls" style="border:none;border-radius:26px;background:var(--sys-toolbar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:0 6px 20px rgba(0,0,0,.18),0 0 0 0.5px var(--separator);color:var(--label);padding:11px 18px;font-weight:600;font-size:15px;display:inline-flex;align-items:center;gap:9px;cursor:pointer">
+            <sc-if value="{{ running }}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="color:var(--blue)"><rect x="6" y="5" width="4" height="14" rx="1.2"></rect><rect x="14" y="5" width="4" height="14" rx="1.2"></rect></svg></sc-if>
+            <sc-if value="{{ paused }}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="color:var(--blue)"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg></sc-if>
+            Controls
+            <svg class="m-trigger-chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--label-2)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>
+          </button>
+        </div>
+      </div>
+
+      <sc-if value="{{ showHud }}" hint-placeholder-val="{{ true }}">
+        <div id="gol-hud" style="position:absolute;top:16px;left:16px;background:rgba(255,255,255,0.72);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.12),0 0 0 0.5px var(--separator);min-width:180px;pointer-events:none;overflow:hidden">
+          <div style="display:flex;align-items:center;gap:8px;padding:11px 14px;border-bottom:0.5px solid var(--separator)">
+            <span ref="{{ dotRef }}" style="width:8px;height:8px;flex:none;border-radius:50%;background:#c7c7cc"></span>
+            <span ref="{{ statusRef }}" style="font-weight:600;font-size:13px;color:var(--label)">Paused</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr auto;gap:5px 14px;padding:12px 14px;font-size:13px">
+            <span style="color:var(--label-2)">Generation</span>
+            <span ref="{{ genRef }}" style="font-weight:600;text-align:right;font-variant-numeric:tabular-nums">0</span>
+            <span style="color:var(--label-2)">Population</span>
+            <span ref="{{ popRef }}" style="font-weight:600;text-align:right;font-variant-numeric:tabular-nums">0</span>
+            <span style="color:var(--label-2)">Zoom</span>
+            <span ref="{{ zoomRef }}" style="font-weight:600;text-align:right;font-variant-numeric:tabular-nums">100%</span>
+            <span style="color:var(--label-2)">Cursor</span>
+            <span ref="{{ coordRef }}" style="font-family:var(--mono);font-size:12px;text-align:right">—</span>
+          </div>
+        </div>
+      </sc-if>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{
+  &quot;$preview&quot;: { &quot;width&quot;: &quot;100%&quot;, &quot;height&quot;: &quot;100%&quot; },
+  &quot;canvasTheme&quot;: {
+    &quot;editor&quot;: &quot;enum&quot;,
+    &quot;options&quot;: [&quot;light&quot;, &quot;graphite&quot;, &quot;midnight&quot;],
+    &quot;default&quot;: &quot;light&quot;,
+    &quot;tsType&quot;: &quot;'light' | 'graphite' | 'midnight'&quot;,
+    &quot;section&quot;: &quot;Feel&quot;
+  },
+  &quot;cellStyle&quot;: {
+    &quot;editor&quot;: &quot;enum&quot;,
+    &quot;options&quot;: [&quot;square&quot;, &quot;inset&quot;, &quot;dot&quot;],
+    &quot;default&quot;: &quot;square&quot;,
+    &quot;tsType&quot;: &quot;'square' | 'inset' | 'dot'&quot;,
+    &quot;section&quot;: &quot;Feel&quot;
+  },
+  &quot;trails&quot;: {
+    &quot;editor&quot;: &quot;boolean&quot;,
+    &quot;default&quot;: false,
+    &quot;tsType&quot;: &quot;boolean&quot;,
+    &quot;section&quot;: &quot;Feel&quot;
+  }
+}">
+class Component extends DCLogic {
+  state = {
+    running: false, speed: 8, showGrid: true, showHud: true,
+    tool: 'add', selectedShapeKey: 'none', sidebarOpen: false,
+    rleText: '', rleError: '', cellColor: null,
+    menuOpen: false, menuLocked: false,
+    feelTheme: null, feelStyle: null, feelTrails: null,
+    sidebarTab: 'game',
+  };
+
+  setSidebarTab = (e) => this.setState({ sidebarTab: e.currentTarget.getAttribute('data-val') });
+
+  getTheme() { return this.state.feelTheme ?? this.props.canvasTheme ?? 'light'; }
+  getStyle() { return this.state.feelStyle ?? this.props.cellStyle ?? 'square'; }
+  getTrails() { return this.state.feelTrails ?? this.props.trails ?? false; }
+
+  SWATCHES = ['#007aff', '#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#af52de', '#ff2d55', '#ffffff', '#1c1c1e'];
+
+  getCellColor() {
+    if (this.state.cellColor) return this.state.cellColor;
+    const [br, bg, bb] = this.hexToRgb(this.theme().bg);
+    return '#' + [255 - br, 255 - bg, 255 - bb].map(v => v.toString(16).padStart(2, '0')).join('');
+  }
+
+  RAW = {
+    block: '2o$2o!',
+    beehive: 'b2o$o2bo$b2o!',
+    loaf: 'b2ob$o2bo$bobo$2bo!',
+    blinker: '3o!',
+    toad: 'b3o$3ob!',
+    beacon: '2o2b$2o2b$2b2o$2b2o!',
+    pulsar: '2b3o3b3o2b$13b$o4bobo4bo$o4bobo4bo$o4bobo4bo$2b3o3b3o2b$13b$2b3o3b3o2b$o4bobo4bo$o4bobo4bo$o4bobo4bo$13b$2b3o3b3o2b!',
+    glider: 'bo$2bo$3o!',
+    lwss: 'bo2bo$o4b$o3bo$4o!',
+    gun: '24bo$22bobo$12b2o6b2o12b2o$11bo3bo4b2o12b2o$2o8bo5bo3b2o$2o8bo3bob2o4bobo$10bo5bo7bo$11bo3bo$12b2o!',
+  };
+
+  constructor(props) {
+    super(props);
+    this.cells = new Set();
+    this.customCells = null;
+    this.generation = 0;
+    this.cam = { ox: 0, oy: 0, scale: 18 };
+    this.pointers = new Map();
+    this.hoverCell = null;
+    this.space = false;
+    this.dragging = null;
+    this.painting = false;
+    this.lastCell = null;
+    this.pinch = null;
+    this.currentShape = null;
+    this.lastStep = 0;
+    this.mounted = false;
+    this.trail = new Map();
+  }
+
+  theme() {
+    const t = this.getTheme();
+    if (t === 'midnight') return { bg: '#0b0b0f', minor: 'rgba(235,235,245,0.06)', major: 'rgba(235,235,245,0.16)', axis: 'rgba(235,235,245,0.30)' };
+    if (t === 'graphite') return { bg: '#1c1c1e', minor: 'rgba(235,235,245,0.05)', major: 'rgba(235,235,245,0.14)', axis: 'rgba(235,235,245,0.26)' };
+    return { bg: '#ffffff', minor: 'rgba(60,60,67,0.06)', major: 'rgba(60,60,67,0.16)', axis: 'rgba(60,60,67,0.28)' };
+  }
+
+  hexToRgb(h) {
+    h = h.replace('#', '');
+    if (h.length === 3) h = h.split('').map(c => c + c).join('');
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  }
+
+  paintCell(ctx, px, py, sz, style) {
+    if (style === 'dot') {
+      const r = sz / 2;
+      ctx.beginPath(); ctx.arc(px + r, py + r, Math.max(1, r), 0, Math.PI * 2); ctx.fill();
+    } else if (style === 'inset') {
+      const r = Math.min(4, sz * 0.26);
+      if (r > 1) { this.roundRect(ctx, px, py, sz, sz, r); ctx.fill(); }
+      else ctx.fillRect(px, py, sz, sz);
+    } else {
+      ctx.fillRect(px, py, sz, sz);
+    }
+  }
+
+  canvasRef = (el) => { this.canvasEl = el; };
+  genRef = (el) => { this.genEl = el; };
+  popRef = (el) => { this.popEl = el; };
+  statusRef = (el) => { this.statusEl = el; };
+  dotRef = (el) => { this.dotEl = el; };
+  zoomRef = (el) => { this.zoomEl = el; };
+  coordRef = (el) => { this.coordEl = el; };
+
+  parseRLE(text) {
+    const lines = text.split(/\r?\n/).filter(l => l.trim() && !l.trim().startsWith('#'));
+    let body = '';
+    for (const line of lines) {
+      if (/^\s*x\s*=/i.test(line)) continue;
+      body += line.trim();
+    }
+    if (!body) throw new Error('No pattern data found.');
+    const cells = [];
+    let x = 0, y = 0, count = '';
+    for (const ch of body) {
+      if (ch >= '0' && ch <= '9') { count += ch; continue; }
+      const n = count ? parseInt(count, 10) : 1; count = '';
+      if (ch === 'b' || ch === '.') x += n;
+      else if (ch === 'o' || ch === '*') { for (let i = 0; i < n; i++) cells.push([x++, y]); }
+      else if (ch === '$') { y += n; x = 0; }
+      else if (ch === '!') break;
+      else if (/\s/.test(ch)) continue;
+      else throw new Error('Unexpected character: "' + ch + '"');
+    }
+    if (!cells.length) throw new Error('Pattern is empty.');
+    return cells;
+  }
+
+  shapeCells(key) {
+    if (key === 'custom') return this.customCells;
+    if (this.RAW[key]) { try { return this.parseRLE(this.RAW[key]); } catch (e) { return null; } }
+    return null;
+  }
+
+  componentDidMount() {
+    this.mounted = true;
+    this.ctx = this.canvasEl.getContext('2d');
+    this.resize();
+    this.ro = new ResizeObserver(() => this.resize());
+    this.ro.observe(this.canvasEl.parentElement);
+
+    try {
+      const gun = this.parseRLE(this.RAW.gun);
+      for (const [x, y] of gun) this.cells.add((x - 18) + ',' + (y - 4));
+    } catch (e) {}
+
+    const c = this.canvasEl;
+    c.addEventListener('pointerdown', this.onPointerDown);
+    c.addEventListener('pointermove', this.onPointerMove);
+    c.addEventListener('pointerup', this.onPointerUp);
+    c.addEventListener('pointercancel', this.onPointerUp);
+    c.addEventListener('pointerleave', this.onPointerLeave);
+    c.addEventListener('wheel', this.onWheel, { passive: false });
+    c.addEventListener('contextmenu', (e) => e.preventDefault());
+    window.addEventListener('keydown', this.onKey);
+    window.addEventListener('keyup', this.onKeyUp);
+
+    requestAnimationFrame(() => { this.doFit(); });
+    this.raf = requestAnimationFrame(this.loop);
+    this.applyCursor();
+  }
+
+  componentWillUnmount() {
+    this.mounted = false;
+    clearTimeout(this._menuCloseTimer);
+    cancelAnimationFrame(this.raf);
+    if (this.ro) this.ro.disconnect();
+    window.removeEventListener('keydown', this.onKey);
+    window.removeEventListener('keyup', this.onKeyUp);
+  }
+
+  componentDidUpdate(_p, prev) {
+    if (prev.tool !== this.state.tool) this.applyCursor();
+  }
+
+  resize() {
+    const el = this.canvasEl, p = el.parentElement;
+    const w = p.clientWidth, h = p.clientHeight;
+    const dpr = window.devicePixelRatio || 1;
+    el.width = Math.max(1, Math.round(w * dpr));
+    el.height = Math.max(1, Math.round(h * dpr));
+    this.size = { w, h, dpr };
+  }
+
+  screenToCell(sx, sy) {
+    return {
+      x: Math.floor((sx - this.cam.ox) / this.cam.scale),
+      y: Math.floor((sy - this.cam.oy) / this.cam.scale),
+    };
+  }
+  eventCell(e) {
+    const r = this.canvasEl.getBoundingClientRect();
+    return this.screenToCell(e.clientX - r.left, e.clientY - r.top);
+  }
+
+  stepOnce() {
+    const counts = new Map();
+    for (const key of this.cells) {
+      const i = key.indexOf(',');
+      const x = +key.slice(0, i), y = +key.slice(i + 1);
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+        if (!dx && !dy) continue;
+        const k = (x + dx) + ',' + (y + dy);
+        counts.set(k, (counts.get(k) || 0) + 1);
+      }
+    }
+    const next = new Set();
+    for (const [k, n] of counts) {
+      if (n === 3 || (n === 2 && this.cells.has(k))) next.add(k);
+    }
+    if (this.getTrails()) {
+      for (const t of this.trail.keys()) { const v = this.trail.get(t) - 0.16; if (v <= 0) this.trail.delete(t); else this.trail.set(t, v); }
+      for (const k of this.cells) { if (!next.has(k)) this.trail.set(k, 1); }
+    }
+    this.cells = next;
+    this.generation++;
+  }
+
+  loop = (t) => {
+    if (!this.mounted) return;
+    if (this.state.running && this.state.speed > 0) {
+      if (t - this.lastStep >= 1000 / this.state.speed) { this.stepOnce(); this.lastStep = t; }
+    }
+    this.draw();
+    this.updateHud();
+    this.raf = requestAnimationFrame(this.loop);
+  };
+
+  draw() {
+    const ctx = this.ctx; if (!ctx || !this.size) return;
+    const { w, h, dpr } = this.size, s = this.cam.scale, { ox, oy } = this.cam;
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const th = this.theme();
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = th.bg;
+    ctx.fillRect(0, 0, w, h);
+
+    const x0 = Math.floor((0 - ox) / s), x1 = Math.ceil((w - ox) / s);
+    const y0 = Math.floor((0 - oy) / s), y1 = Math.ceil((h - oy) / s);
+
+    if (this.state.showGrid && s > 4) {
+      ctx.lineWidth = 1;
+      for (let x = x0; x <= x1 + 1; x++) {
+        const sx = Math.round(ox + x * s) + 0.5;
+        ctx.strokeStyle = (x % 10 === 0) ? th.major : th.minor;
+        ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, h); ctx.stroke();
+      }
+      for (let y = y0; y <= y1 + 1; y++) {
+        const sy = Math.round(oy + y * s) + 0.5;
+        ctx.strokeStyle = (y % 10 === 0) ? th.major : th.minor;
+        ctx.beginPath(); ctx.moveTo(0, sy); ctx.lineTo(w, sy); ctx.stroke();
+      }
+    }
+
+    ctx.strokeStyle = th.axis;
+    ctx.lineWidth = 1;
+    const oX = Math.round(ox) + 0.5, oY = Math.round(oy) + 0.5;
+    if (oX > -20 && oX < w + 20 && oY > -20 && oY < h + 20) {
+      ctx.beginPath(); ctx.moveTo(oX - 6, oY); ctx.lineTo(oX + 6, oY); ctx.moveTo(oX, oY - 6); ctx.lineTo(oX, oY + 6); ctx.stroke();
+    }
+
+    const gap = s >= 9 ? 1 : 0;
+    const style = this.getStyle();
+    const sz = Math.max(1, Math.ceil(s) - gap);
+    const activeColor = this.getCellColor();
+    const [cr, cg, cb] = this.hexToRgb(activeColor);
+
+    if (this.getTrails() && this.trail.size) {
+      for (const [key, a] of this.trail) {
+        const i = key.indexOf(',');
+        const x = +key.slice(0, i), y = +key.slice(i + 1);
+        if (x < x0 - 1 || x > x1 + 1 || y < y0 - 1 || y > y1 + 1) continue;
+        ctx.fillStyle = 'rgba(' + cr + ',' + cg + ',' + cb + ',' + (a * 0.5) + ')';
+        this.paintCell(ctx, Math.round(ox + x * s), Math.round(oy + y * s), sz, style);
+      }
+    }
+
+    ctx.fillStyle = activeColor;
+    for (const key of this.cells) {
+      const i = key.indexOf(',');
+      const x = +key.slice(0, i), y = +key.slice(i + 1);
+      if (x < x0 - 1 || x > x1 + 1 || y < y0 - 1 || y > y1 + 1) continue;
+      this.paintCell(ctx, Math.round(ox + x * s), Math.round(oy + y * s), sz, style);
+    }
+
+    if (this.state.tool === 'stamp' && this.hoverCell && this.currentShape) {
+      const sh = this.currentShape;
+      ctx.fillStyle = activeColor;
+      ctx.globalAlpha = 0.32;
+      for (const [dx, dy] of sh.cells) {
+        const x = this.hoverCell.x - sh.cx + dx, y = this.hoverCell.y - sh.cy + dy;
+        this.paintCell(ctx, Math.round(ox + x * s), Math.round(oy + y * s), sz, style);
+      }
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+
+  roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  updateHud() {
+    if (this.genEl) this.genEl.textContent = this.generation.toLocaleString();
+    if (this.popEl) this.popEl.textContent = this.cells.size.toLocaleString();
+    if (this.zoomEl) this.zoomEl.textContent = Math.round(this.cam.scale / 18 * 100) + '%';
+    if (this.coordEl) this.coordEl.textContent = this.hoverCell ? (this.hoverCell.x + ', ' + this.hoverCell.y) : '—';
+    if (this.statusEl) this.statusEl.textContent = this.state.running ? 'Running' : 'Paused';
+    if (this.dotEl) this.dotEl.style.background = this.state.running ? '#34c759' : '#c7c7cc';
+  }
+
+  applyCursor() {
+    if (!this.canvasEl) return;
+    const t = this.state.tool;
+    this.canvasEl.style.cursor = t === 'pan' ? 'grab' : t === 'stamp' ? 'copy' : 'crosshair';
+  }
+
+  zoomAt(sx, sy, factor) {
+    const old = this.cam.scale;
+    const ns = Math.max(2, Math.min(64, old * factor));
+    const k = ns / old;
+    this.cam.ox = sx - (sx - this.cam.ox) * k;
+    this.cam.oy = sy - (sy - this.cam.oy) * k;
+    this.cam.scale = ns;
+  }
+
+  onPointerDown = (e) => {
+    this.canvasEl.setPointerCapture && this.canvasEl.setPointerCapture(e.pointerId);
+    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (this.pointers.size >= 2) { this.painting = false; this.dragging = null; this.pinch = null; return; }
+    const t = this.state.tool;
+    if (t === 'pan' || this.space || e.button === 1 || e.button === 2) {
+      this.dragging = 'pan'; this.lastPt = { x: e.clientX, y: e.clientY };
+      this.canvasEl.style.cursor = 'grabbing'; return;
+    }
+    if (t === 'stamp') { this.stampAt(this.eventCell(e)); return; }
+    this.painting = true;
+    const c = this.eventCell(e);
+    this.applyBrush(c); this.lastCell = c;
+  };
+
+  onPointerMove = (e) => {
+    const r = this.canvasEl.getBoundingClientRect();
+    this.hoverCell = this.screenToCell(e.clientX - r.left, e.clientY - r.top);
+    if (this.pointers.has(e.pointerId)) this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (this.pointers.size >= 2) { this.handlePinch(); return; }
+    if (this.dragging === 'pan') {
+      this.cam.ox += e.clientX - this.lastPt.x;
+      this.cam.oy += e.clientY - this.lastPt.y;
+      this.lastPt = { x: e.clientX, y: e.clientY };
+      return;
+    }
+    if (this.painting) {
+      const c = this.eventCell(e);
+      for (const cell of this.lineCells(this.lastCell, c)) this.applyBrush(cell);
+      this.lastCell = c;
+    }
+  };
+
+  onPointerUp = (e) => {
+    this.pointers.delete(e.pointerId);
+    if (this.pointers.size < 2) this.pinch = null;
+    if (this.pointers.size === 0) {
+      this.dragging = null; this.painting = false; this.lastCell = null;
+      this.applyCursor();
+    }
+  };
+
+  onPointerLeave = () => { this.hoverCell = null; };
+
+  onWheel = (e) => {
+    e.preventDefault();
+    const r = this.canvasEl.getBoundingClientRect();
+    this.zoomAt(e.clientX - r.left, e.clientY - r.top, Math.pow(1.0018, -e.deltaY));
+  };
+
+  handlePinch() {
+    const pts = [...this.pointers.values()];
+    const p1 = pts[0], p2 = pts[1];
+    const dist = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+    const r = this.canvasEl.getBoundingClientRect();
+    const m = { x: (p1.x + p2.x) / 2 - r.left, y: (p1.y + p2.y) / 2 - r.top };
+    if (this.pinch) {
+      this.zoomAt(m.x, m.y, dist / this.pinch.dist);
+      this.cam.ox += m.x - this.pinch.m.x;
+      this.cam.oy += m.y - this.pinch.m.y;
+    }
+    this.pinch = { dist, m };
+  }
+
+  applyBrush(cell) {
+    const k = cell.x + ',' + cell.y;
+    if (this.state.tool === 'erase') this.cells.delete(k);
+    else this.cells.add(k);
+  }
+
+  lineCells(a, b) {
+    if (!a) return [b];
+    const out = [];
+    let x0 = a.x, y0 = a.y; const x1 = b.x, y1 = b.y;
+    const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+    const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+    let err = dx - dy;
+    for (;;) {
+      out.push({ x: x0, y: y0 });
+      if (x0 === x1 && y0 === y1) break;
+      const e2 = 2 * err;
+      if (e2 > -dy) { err -= dy; x0 += sx; }
+      if (e2 < dx) { err += dx; y0 += sy; }
+    }
+    return out;
+  }
+
+  stampAt(cell) {
+    if (!this.currentShape) return;
+    const sh = this.currentShape;
+    for (const [dx, dy] of sh.cells) this.cells.add((cell.x - sh.cx + dx) + ',' + (cell.y - sh.cy + dy));
+  }
+
+  setShape(key) {
+    if (key === 'none') { this.currentShape = null; return; }
+    const cells = this.shapeCells(key);
+    if (!cells) { this.currentShape = null; return; }
+    let maxX = 0, maxY = 0;
+    for (const [x, y] of cells) { if (x > maxX) maxX = x; if (y > maxY) maxY = y; }
+    this.currentShape = { cells, cx: Math.floor(maxX / 2), cy: Math.floor(maxY / 2) };
+  }
+
+  togglePlay = () => this.setState(s => ({ running: !s.running }));
+  doStep = () => { this.stepOnce(); this.setState(s => ({ running: false })); };
+  doClear = () => { this.cells = new Set(); this.trail.clear(); this.generation = 0; this.setState({ running: false }); };
+  doRandom = () => {
+    if (!this.size) return;
+    const s = this.cam.scale;
+    const x0 = Math.floor((0 - this.cam.ox) / s), x1 = Math.ceil((this.size.w - this.cam.ox) / s);
+    const y0 = Math.floor((0 - this.cam.oy) / s), y1 = Math.ceil((this.size.h - this.cam.oy) / s);
+    const next = new Set();
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+      if (Math.random() < 0.28) next.add(x + ',' + y);
+    }
+    this.cells = next; this.trail.clear(); this.generation = 0; this.setState({ running: false });
+  };
+  setFeelTheme = (e) => this.setState({ feelTheme: e.currentTarget.getAttribute('data-val') });
+  setFeelStyle = (e) => this.setState({ feelStyle: e.currentTarget.getAttribute('data-val') });
+  toggleFeelTrails = () => this.setState(s => ({ feelTrails: !(s.feelTrails ?? this.props.trails ?? false) }));
+  setColor = (e) => { const c = e.currentTarget.getAttribute('data-color'); this.setState({ cellColor: c }); };
+  resetColorAuto = () => this.setState({ cellColor: null });
+  onCustomColor = (e) => this.setState({ cellColor: e.target.value });
+  toggleGrid = () => this.setState(s => ({ showGrid: !s.showGrid }));
+  toggleHud = () => this.setState(s => ({ showHud: !s.showHud }));
+  onSpeed = (e) => this.setState({ speed: +e.target.value });
+  setPan = () => this.setState({ tool: 'pan', selectedShapeKey: 'none' }, () => { this.currentShape = null; });
+  setAdd = () => this.setState({ tool: 'add', selectedShapeKey: 'none' }, () => { this.currentShape = null; });
+  setErase = () => this.setState({ tool: 'erase', selectedShapeKey: 'none' }, () => { this.currentShape = null; });
+  onSelectShape = (e) => {
+    const key = e.target.value;
+    this.setShape(key);
+    this.setState({ selectedShapeKey: key, tool: key === 'none' ? 'add' : 'stamp' });
+  };
+  onRle = (e) => this.setState({ rleText: e.target.value });
+  doLoadRle = () => {
+    try {
+      const cells = this.parseRLE(this.state.rleText);
+      this.customCells = cells;
+      this.setShape('custom');
+      this.setState({ rleError: '', selectedShapeKey: 'custom', tool: 'stamp' });
+    } catch (err) {
+      this.setState({ rleError: err.message });
+    }
+  };
+  toggleSidebar = () => this.setState(s => ({ sidebarOpen: !s.sidebarOpen }));
+  closeSidebar = () => this.setState({ sidebarOpen: false });
+  onMenuEnter = (e) => {
+    if (e && e.pointerType !== 'mouse') return;
+    clearTimeout(this._menuCloseTimer);
+    this.setState({ menuOpen: true });
+  };
+  onMenuLeave = (e) => {
+    if (e && e.pointerType !== 'mouse') return;
+    if (this.state.menuLocked) return;
+    clearTimeout(this._menuCloseTimer);
+    this._menuCloseTimer = setTimeout(() => { if (!this.state.menuLocked) this.setState({ menuOpen: false }); }, 300);
+  };
+  toggleMenuLock = () => { clearTimeout(this._menuCloseTimer); this.setState(s => { const locked = !s.menuLocked; return { menuLocked: locked, menuOpen: locked }; }); };
+  closeMenu = () => { clearTimeout(this._menuCloseTimer); this.setState({ menuOpen: false, menuLocked: false }); };
+  zoomIn = () => { if (this.size) this.zoomAt(this.size.w / 2, this.size.h / 2, 1.3); };
+  zoomOut = () => { if (this.size) this.zoomAt(this.size.w / 2, this.size.h / 2, 0.77); };
+
+  doFit = () => {
+    if (!this.size) return;
+    if (this.cells.size === 0) {
+      this.cam.scale = 18;
+      this.cam.ox = this.size.w / 2; this.cam.oy = this.size.h / 2;
+      return;
+    }
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const key of this.cells) {
+      const i = key.indexOf(','); const x = +key.slice(0, i), y = +key.slice(i + 1);
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+    }
+    const pad = 4;
+    const cw = maxX - minX + 1 + pad * 2, ch = maxY - minY + 1 + pad * 2;
+    const scale = Math.max(3, Math.min(40, Math.min(this.size.w / cw, this.size.h / ch)));
+    this.cam.scale = scale;
+    const midX = (minX + maxX + 1) / 2, midY = (minY + maxY + 1) / 2;
+    this.cam.ox = this.size.w / 2 - midX * scale;
+    this.cam.oy = this.size.h / 2 - midY * scale;
+  };
+
+  onKey = (e) => {
+    const tag = (e.target.tagName || '').toLowerCase();
+    if (tag === 'textarea' || tag === 'input' || tag === 'select') return;
+    if (e.code === 'Space') { e.preventDefault(); this.togglePlay(); }
+    else if (e.key === 's' || e.key === 'S') this.doStep();
+    else if (e.key === 'g' || e.key === 'G') this.toggleGrid();
+    else if (e.key === 'r' || e.key === 'R') this.doRandom();
+    else if (e.key === 'c' || e.key === 'C') this.doClear();
+    else if (e.key === 'Escape') this.setState({ tool: 'add', selectedShapeKey: 'none' }, () => { this.currentShape = null; });
+  };
+  onKeyUp = () => {};
+
+  renderVals() {
+    const t = this.state.tool;
+    const key = this.state.selectedShapeKey;
+    const hasShape = key !== 'none' && !!this.currentShape;
+    return {
+      canvasRef: this.canvasRef, genRef: this.genRef, popRef: this.popRef,
+      statusRef: this.statusRef, dotRef: this.dotRef, zoomRef: this.zoomRef, coordRef: this.coordRef,
+      running: this.state.running, paused: !this.state.running,
+      speed: this.state.speed, showGrid: this.state.showGrid, showHud: this.state.showHud,
+      sidebarOpen: this.state.sidebarOpen,
+      selectedShapeKey: key, rleText: this.state.rleText, rleError: this.state.rleError,
+      menuOpen: this.state.menuOpen, menuLocked: this.state.menuLocked,
+      onMenuEnter: this.onMenuEnter, onMenuLeave: this.onMenuLeave, toggleMenuLock: this.toggleMenuLock, closeMenu: this.closeMenu,
+      swatches: this.SWATCHES.map(hex => ({ hex, active: hex === this.state.cellColor })),
+      cellColor: this.getCellColor(), setColor: this.setColor, onCustomColor: this.onCustomColor,
+      isAutoColor: !this.state.cellColor, resetColorAuto: this.resetColorAuto,
+      feelTheme: this.getTheme(), feelStyle: this.getStyle(), feelTrails: this.getTrails(),
+      themeIsLight: this.getTheme() === 'light', themeIsGraphite: this.getTheme() === 'graphite', themeIsMidnight: this.getTheme() === 'midnight',
+      styleIsSquare: this.getStyle() === 'square', styleIsInset: this.getStyle() === 'inset', styleIsDot: this.getStyle() === 'dot',
+      setFeelTheme: this.setFeelTheme, setFeelStyle: this.setFeelStyle, toggleFeelTrails: this.toggleFeelTrails,
+      trailsTrackBg: this.getTrails() ? '#34c759' : 'var(--fill-3)', trailsKnobX: this.getTrails() ? 'translateX(18px)' : 'translateX(0)',
+      sidebarTab: this.state.sidebarTab, setSidebarTab: this.setSidebarTab,
+      tabIsGame: this.state.sidebarTab === 'game', tabIsAppearance: this.state.sidebarTab === 'appearance',
+      isPan: t === 'pan', isAdd: t === 'add', isErase: t === 'erase',
+      stampHint: hasShape ? 'Click the canvas to stamp it.' : 'Pick a pattern to stamp cells.',
+      stampHintColor: (t === 'stamp' && hasShape) ? '#007aff' : 'rgba(60,60,67,0.3)',
+      togglePlay: this.togglePlay, doStep: this.doStep, doClear: this.doClear, doRandom: this.doRandom,
+      toggleGrid: this.toggleGrid, toggleHud: this.toggleHud, onSpeed: this.onSpeed,
+      onSelectShape: this.onSelectShape, setPan: this.setPan, setAdd: this.setAdd, setErase: this.setErase,
+      onRle: this.onRle, doLoadRle: this.doLoadRle, toggleSidebar: this.toggleSidebar, closeSidebar: this.closeSidebar,
+      zoomIn: this.zoomIn, zoomOut: this.zoomOut, doFit: this.doFit,
+    };
+  }
+}
+</script>
+</body>
+</html>
