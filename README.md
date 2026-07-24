@@ -1,22 +1,42 @@
-# CODING AGENTS: READ THIS FIRST
+# Game of Life
 
-This is a **handoff bundle** from Claude Design (claude.ai/design).
+A browser Conway's Game of Life. Single page, no build step.
 
-A user mocked up designs in HTML/CSS/JS using an AI design tool, then exported this bundle so a coding agent can implement the designs for real.
+## Architecture
 
-## What you should do — IMPORTANT
+Six ES modules in `src/`, split into two buckets.
 
-**Read `game-of-life-website/project/Game of Life HIG.dc.html` in full.** The user had this file open when they triggered the handoff, so it's almost certainly the primary design they want built. Read it top to bottom — don't skim. Then **follow its imports**: open every file it pulls in (shared components, CSS, scripts) so you understand how the pieces fit together before you start implementing.
+Pure mechanics — no DOM, headless-testable:
+- `life.js` — the grid and the step rule. Owns cells, generation, population.
+- `patterns.js` — RLE parsing and the built-in pattern library.
 
-**If anything is ambiguous, ask the user to confirm before you start implementing.** It's much cheaper to clarify scope up front than to build the wrong thing.
+UI:
+- `camera.js` — pan/zoom/fit math and screen-to-cell conversion.
+- `render.js` — owns the canvas, paints one frame from whatever state it's given.
+- `input.js` — pointer and keyboard handling; drives life/camera directly.
+- `app.js` — the only module that imports the other five. Owns app state, the run loop, undo, and all DOM wiring.
 
-## About the design files
+## Run in dev mode
 
-The design medium is **HTML/CSS/JS** — these are prototypes, not production code. Your job is to **recreate them pixel-perfectly** in whatever technology makes sense for the target codebase (React, Vue, native, whatever fits). Match the visual output; don't copy the prototype's internal structure unless it happens to fit.
+ES modules don't load over `file://`, so serve the repo root over HTTP:
 
-**Don't render these files in a browser or take screenshots unless the user asks you to.** Everything you need — dimensions, colors, layout rules — is spelled out in the source. Read the HTML and CSS directly; a screenshot won't tell you anything they don't.
+```
+python3 -m http.server 8000
+```
 
-## Bundle contents
+Then open http://localhost:8000/. Any static file server works — this isn't Python-specific.
 
-- `game-of-life-website/README.md` — this file
-- `game-of-life-website/project/` — the `Game of Life Website` project files (HTML prototypes, assets, components)
+## Deploy
+
+GitHub Pages serves the files as-is over HTTPS. No build, no config — the imports are relative, so pushing to the Pages branch/folder is enough.
+
+## Controls
+
+- Add / Erase / Pan tools, drag to draw or pan
+- Space — play/pause
+- S — step one generation
+- R — random fill
+- C — clear
+- G — toggle grid
+- Ctrl/Cmd+Z — undo
+- Wheel / pinch — zoom
