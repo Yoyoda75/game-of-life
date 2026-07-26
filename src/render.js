@@ -65,10 +65,6 @@ export function createRender(canvas) {
       canvas.height = Math.max(1, Math.round(h * dpr));
     },
 
-    themeBg(theme) {
-      return themeFor(theme).bg;
-    },
-
     cellColor(theme, custom) {
       return custom || autoColor(themeFor(theme).bg);
     },
