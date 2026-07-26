@@ -1,8 +1,8 @@
 "use strict";
 
 // Pure RLE parsing + built-in pattern library. No imports.
-// Cells come out pre-centred around the origin so callers (life.stamp,
-// the render ghost) place them with no offset math of their own.
+// parse() returns raw decoded cells, uncentred. Centring is a separate
+// step (centre()) the caller applies at placement time.
 
 const RAW = {
   block: '2o$2o!',
@@ -19,12 +19,17 @@ const RAW = {
 
 export const KEYS = Object.keys(RAW);
 
-function centre(rawCells) {
+function bounds(rawCells) {
   let maxX = 0, maxY = 0;
   for (const [x, y] of rawCells) {
     if (x > maxX) maxX = x;
     if (y > maxY) maxY = y;
   }
+  return { maxX, maxY };
+}
+
+export function centre(rawCells) {
+  const { maxX, maxY } = bounds(rawCells);
   const cx = Math.floor(maxX / 2), cy = Math.floor(maxY / 2);
   const cells = rawCells.map(([x, y]) => [x - cx, y - cy]);
   return { cells, width: maxX + 1, height: maxY + 1 };
@@ -59,7 +64,8 @@ export function parse(text) {
     else throw new Error('Unexpected character: "' + ch + '"');
   }
   if (!rawCells.length) throw new Error('Pattern is empty.');
-  return centre(rawCells);
+  const { maxX, maxY } = bounds(rawCells);
+  return { cells: rawCells, width: maxX + 1, height: maxY + 1 };
 }
 
 export function pattern(key) {

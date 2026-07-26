@@ -24,9 +24,6 @@ export function createLife(rule = CONWAY) {
     get rule() {
       return currentRule;
     },
-    set rule(r) {
-      currentRule = { birth: r.birth.slice(), survival: r.survival.slice() };
-    },
     get generation() {
       return generation;
     },

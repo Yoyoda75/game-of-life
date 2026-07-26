@@ -7,7 +7,6 @@ import { createRender } from './render.js';
 import { createInput } from './input.js';
 
 const SWATCHES = ['#007aff', '#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#af52de', '#ff2d55', '#ffffff', '#1c1c1e'];
-const BASE_SCALE = 18; // must match camera.js's internal base scale, for the zoom % HUD readout
 const RANDOM_DENSITY = 0.28;
 const UNDO_CAP = 50;
 
@@ -95,23 +94,6 @@ const commands = {
 
 const input = createInput(canvasEl, { life, camera, checkpoint, commands, onChange: syncUI });
 
-// --- small local helpers for the "auto" cell color swatch (mirrors render's palette) ---
-function themeBg(theme) {
-  if (theme === 'midnight') return '#0b0b0f';
-  if (theme === 'graphite') return '#1c1c1e';
-  return '#ffffff';
-}
-function hexToRgb(h) {
-  h = h.replace('#', '');
-  if (h.length === 3) h = h.split('').map((c) => c + c).join('');
-  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
-}
-function getCellColor() {
-  if (state.cellColor) return state.cellColor;
-  const [br, bg, bb] = hexToRgb(themeBg(state.theme));
-  return '#' + [255 - br, 255 - bg, 255 - bb].map((v) => v.toString(16).padStart(2, '0')).join('');
-}
-
 // --- resize ---
 function measure() {
   const p = canvasEl.parentElement;
@@ -147,7 +129,7 @@ function loop(t) {
 function updateHud() {
   if (genEl) genEl.textContent = life.generation.toLocaleString();
   if (popEl) popEl.textContent = life.population.toLocaleString();
-  if (zoomEl) zoomEl.textContent = Math.round((camera.scale / BASE_SCALE) * 100) + '%';
+  if (zoomEl) zoomEl.textContent = Math.round((camera.scale / camera.baseScale) * 100) + '%';
   if (coordEl) coordEl.textContent = input.hoverCell ? input.hoverCell.x + ', ' + input.hoverCell.y : '—';
   if (statusEl) statusEl.textContent = state.running ? 'Running' : 'Paused';
   if (dotEl) dotEl.style.background = state.running ? '#34c759' : '#c7c7cc';
@@ -193,7 +175,8 @@ function resolveShape(key) {
   } else if (key === 'custom') {
     input.setPattern(customPattern);
   } else {
-    input.setPattern(patterns.pattern(key));
+    const raw = patterns.pattern(key);
+    input.setPattern(raw ? patterns.centre(raw.cells) : null);
   }
   syncUI();
 }
@@ -201,7 +184,8 @@ function resolveShape(key) {
 function loadRle() {
   const text = document.getElementById('gol-rle').value;
   try {
-    const pat = patterns.parse(text);
+    const raw = patterns.parse(text);
+    const pat = patterns.centre(raw.cells);
     customPattern = pat;
     selectedShapeKey = 'custom';
     state.rleError = '';
@@ -251,7 +235,7 @@ function wireControls() {
     setAdd: () => input.setTool('add'),
     setErase: () => input.setTool('erase'),
     setPan: () => input.setTool('pan'),
-    toggleFeelTrails: () => { state.trails = !state.trails; syncUI(); },
+    toggleFeelTrails: () => { state.trails = !state.trails; if (!state.trails) render.clearTrails(); syncUI(); },
     toggleMenuLock: () => {
       clearTimeout(_menuCloseTimer);
       const locked = !state.menuLocked;
@@ -322,7 +306,7 @@ function syncUI() {
   document.querySelectorAll('#gol-swatches .swatch').forEach((el) => {
     el.setAttribute('data-active', String(el.getAttribute('data-color') === st.cellColor));
   });
-  customColorInput.value = getCellColor();
+  customColorInput.value = render.cellColor(state.theme, state.cellColor);
 
   // pattern select + stamp hint
   shapeSelect.value = selectedShapeKey;
@@ -361,8 +345,8 @@ function syncUI() {
 function init() {
   measure();
 
-  const gun = patterns.pattern('gun');
-  if (gun) life.stamp(gun.cells, 0, 0);
+  const rawGun = patterns.pattern('gun');
+  if (rawGun) life.stamp(patterns.centre(rawGun.cells).cells, 0, 0);
 
   buildSwatches();
   wireControls();
