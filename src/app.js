@@ -175,7 +175,8 @@ function resolveShape(key) {
   } else if (key === 'custom') {
     input.setPattern(customPattern);
   } else {
-    input.setPattern(patterns.pattern(key));
+    const raw = patterns.pattern(key);
+    input.setPattern(raw ? patterns.centre(raw.cells) : null);
   }
   syncUI();
 }
@@ -183,7 +184,8 @@ function resolveShape(key) {
 function loadRle() {
   const text = document.getElementById('gol-rle').value;
   try {
-    const pat = patterns.parse(text);
+    const raw = patterns.parse(text);
+    const pat = patterns.centre(raw.cells);
     customPattern = pat;
     selectedShapeKey = 'custom';
     state.rleError = '';
@@ -343,8 +345,8 @@ function syncUI() {
 function init() {
   measure();
 
-  const gun = patterns.pattern('gun');
-  if (gun) life.stamp(gun.cells, 0, 0);
+  const rawGun = patterns.pattern('gun');
+  if (rawGun) life.stamp(patterns.centre(rawGun.cells).cells, 0, 0);
 
   buildSwatches();
   wireControls();
