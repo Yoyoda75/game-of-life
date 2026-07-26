@@ -95,23 +95,6 @@ const commands = {
 
 const input = createInput(canvasEl, { life, camera, checkpoint, commands, onChange: syncUI });
 
-// --- small local helpers for the "auto" cell color swatch (mirrors render's palette) ---
-function themeBg(theme) {
-  if (theme === 'midnight') return '#0b0b0f';
-  if (theme === 'graphite') return '#1c1c1e';
-  return '#ffffff';
-}
-function hexToRgb(h) {
-  h = h.replace('#', '');
-  if (h.length === 3) h = h.split('').map((c) => c + c).join('');
-  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
-}
-function getCellColor() {
-  if (state.cellColor) return state.cellColor;
-  const [br, bg, bb] = hexToRgb(themeBg(state.theme));
-  return '#' + [255 - br, 255 - bg, 255 - bb].map((v) => v.toString(16).padStart(2, '0')).join('');
-}
-
 // --- resize ---
 function measure() {
   const p = canvasEl.parentElement;
@@ -322,7 +305,7 @@ function syncUI() {
   document.querySelectorAll('#gol-swatches .swatch').forEach((el) => {
     el.setAttribute('data-active', String(el.getAttribute('data-color') === st.cellColor));
   });
-  customColorInput.value = getCellColor();
+  customColorInput.value = render.cellColor(state.theme, state.cellColor);
 
   // pattern select + stamp hint
   shapeSelect.value = selectedShapeKey;
