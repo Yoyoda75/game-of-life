@@ -14,7 +14,6 @@ export function createInput(canvas, { life, camera, checkpoint, commands, onChan
   let painting = false;
   let lastCell = null;
   let pinch = null;
-  const space = false;
 
   function eventCell(e) {
     const r = canvas.getBoundingClientRect();
@@ -70,7 +69,7 @@ export function createInput(canvas, { life, camera, checkpoint, commands, onChan
       pinch = null;
       return;
     }
-    if (tool === 'pan' || space || e.button === 1 || e.button === 2) {
+    if (tool === 'pan' || e.button === 1 || e.button === 2) {
       dragging = 'pan';
       lastPt = { x: e.clientX, y: e.clientY };
       canvas.style.cursor = 'grabbing';
