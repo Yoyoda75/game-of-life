@@ -235,7 +235,7 @@ function wireControls() {
     setAdd: () => input.setTool('add'),
     setErase: () => input.setTool('erase'),
     setPan: () => input.setTool('pan'),
-    toggleFeelTrails: () => { state.trails = !state.trails; syncUI(); },
+    toggleFeelTrails: () => { state.trails = !state.trails; if (!state.trails) render.clearTrails(); syncUI(); },
     toggleMenuLock: () => {
       clearTimeout(_menuCloseTimer);
       const locked = !state.menuLocked;
