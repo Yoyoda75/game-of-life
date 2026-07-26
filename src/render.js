@@ -66,12 +66,19 @@ export function createRender(canvas) {
     },
 
     recordStep(died) {
-      for (const k of trail.keys()) {
-        const v = trail.get(k) - 0.16;
-        if (v <= 0) trail.delete(k);
-        else trail.set(k, v);
+      for (const [x, col] of trail) {
+        for (const [y, a] of col) {
+          const v = a - 0.16;
+          if (v <= 0) col.delete(y);
+          else col.set(y, v);
+        }
+        if (col.size === 0) trail.delete(x);
       }
-      for (const [x, y] of died) trail.set(x + ',' + y, 1);
+      for (const [x, y] of died) {
+        let col = trail.get(x);
+        if (!col) { col = new Map(); trail.set(x, col); }
+        col.set(y, 1);
+      }
     },
 
     clearTrails() {
@@ -129,12 +136,13 @@ export function createRender(canvas) {
       const [cr, cg, cb] = hexToRgb(activeColor);
 
       if (trail.size) {
-        for (const [k, a] of trail) {
-          const i = k.indexOf(',');
-          const x = +k.slice(0, i), y = +k.slice(i + 1);
-          if (x < x0 - 1 || x > x1 + 1 || y < y0 - 1 || y > y1 + 1) continue;
-          ctx.fillStyle = 'rgba(' + cr + ',' + cg + ',' + cb + ',' + a * 0.5 + ')';
-          paintCell(ctx, Math.round(ox + x * s), Math.round(oy + y * s), sz, style);
+        for (const [x, col] of trail) {
+          if (x < x0 - 1 || x > x1 + 1) continue;
+          for (const [y, a] of col) {
+            if (y < y0 - 1 || y > y1 + 1) continue;
+            ctx.fillStyle = 'rgba(' + cr + ',' + cg + ',' + cb + ',' + a * 0.5 + ')';
+            paintCell(ctx, Math.round(ox + x * s), Math.round(oy + y * s), sz, style);
+          }
         }
       }
 
