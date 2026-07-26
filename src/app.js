@@ -7,7 +7,6 @@ import { createRender } from './render.js';
 import { createInput } from './input.js';
 
 const SWATCHES = ['#007aff', '#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#af52de', '#ff2d55', '#ffffff', '#1c1c1e'];
-const BASE_SCALE = 18; // must match camera.js's internal base scale, for the zoom % HUD readout
 const RANDOM_DENSITY = 0.28;
 const UNDO_CAP = 50;
 
@@ -130,7 +129,7 @@ function loop(t) {
 function updateHud() {
   if (genEl) genEl.textContent = life.generation.toLocaleString();
   if (popEl) popEl.textContent = life.population.toLocaleString();
-  if (zoomEl) zoomEl.textContent = Math.round((camera.scale / BASE_SCALE) * 100) + '%';
+  if (zoomEl) zoomEl.textContent = Math.round((camera.scale / camera.baseScale) * 100) + '%';
   if (coordEl) coordEl.textContent = input.hoverCell ? input.hoverCell.x + ', ' + input.hoverCell.y : '—';
   if (statusEl) statusEl.textContent = state.running ? 'Running' : 'Paused';
   if (dotEl) dotEl.style.background = state.running ? '#34c759' : '#c7c7cc';

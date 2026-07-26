@@ -9,6 +9,9 @@ export function createCamera() {
   let vw = 0, vh = 0;
 
   const camera = {
+    get baseScale() {
+      return BASE_SCALE;
+    },
     get scale() {
       return scale;
     },
